@@ -4,37 +4,56 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'NEXORA-source-0.3.0.zip'
+      - '**.zip'
       - '.github/workflows/build.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
 
-      - name: Extract source
-        run: unzip -o NEXORA-source-0.3.0.zip -d NEXORA-source
-
-      - name: Fix Gradle repositories
+      - name: Find and extract source ZIP
         run: |
-          sed -i 's/RepositoriesMode.PREFER_SETTINGS/RepositoriesMode.PREFER_PROJECT/g' NEXORA-source/settings.gradle
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Source ZIP not found in repository root."
+            exit 1
+          fi
+          echo "Using source archive: $ZIP_FILE"
+          mkdir -p NEXORA-source
+          unzip -o "$ZIP_FILE" -d NEXORA-source
 
-      - name: Build mod
+      - name: Fix Gradle repository mode
+        run: |
+          SETTINGS=$(find NEXORA-source -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle not found."
+            exit 1
+          fi
+          echo "Using settings: $SETTINGS"
+          sed -i 's/RepositoriesMode.PREFER_SETTINGS/RepositoriesMode.PREFER_PROJECT/g' "$SETTINGS"
+
+      - name: Build NEXORA
         run: |
           cd NEXORA-source
-          gradle build
+          gradle build --stacktrace
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
         with:
           name: NEXORA-JAR
           path: NEXORA-source/build/libs/*.jar
