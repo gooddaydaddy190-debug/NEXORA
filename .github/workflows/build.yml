@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '*.zip'
+      - 'NEXORA-source-0.3.0.zip'
       - '.github/workflows/build.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -22,13 +23,16 @@ jobs:
         with:
           gradle-version: '8.8'
 
+      - name: Extract source
+        run: unzip -o NEXORA-source-0.3.0.zip -d NEXORA-source
+
       - name: Build mod
         run: |
-          unzip -o NEXORA-FULL-PACK-Forge-1.20.1-v0.2.zip
-          cd NEXORA-Forge-1.20.1
+          cd NEXORA-source
           gradle build
 
       - uses: actions/upload-artifact@v4
         with:
           name: NEXORA-JAR
-          path: NEXORA-Forge-1.20.1/build/libs/*.jar
+          path: NEXORA-source/build/libs/*.jar
+          if-no-files-found: error
