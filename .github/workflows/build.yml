@@ -29,6 +29,113 @@ jobs:
         with:
           gradle-version: '8.8'
 
+      - name: Extract source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="NEXORA-source-0.3.0.zip"
+
+          test -f "$ZIP" || {
+            echo "ERROR: Source ZIP not found: $ZIP"
+            exit 1
+          }
+
+          mkdir -p NEXORA-source
+          unzip -q "$ZIP" -d NEXORA-source
+
+      - name: Find Gradle project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BUILD_FILE=$(find NEXORA-source -type f \
+            \( -name build.gradle -o -name build.gradle.kts \) \
+            -print -quit)
+
+          test -n "$BUILD_FILE" || {
+            echo "ERROR: build.gradle not found"
+            find NEXORA-source -maxdepth 5 -type f
+            exit 1
+          }
+
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
+
+      - name: Fix all repository mode settings
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Searching Gradle settings..."
+
+          find NEXORA-source -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \
+               -o -name build.gradle -o -name build.gradle.kts \) \
+            -print0 |
+          while IFS= read -r -d '' FILE; do
+            sed -i \
+              's/RepositoriesMode\.PREFER_SETTINGS/RepositoriesMode.PREFER_PROJECT/g' \
+              "$FILE"
+            sed -i \
+              's/RepositoriesMode\.FAIL_ON_PROJECT_REPOS/RepositoriesMode.PREFER_PROJECT/g' \
+              "$FILE"
+          done
+
+          if grep -R -n \
+            --include='*.gradle' \
+            --include='*.gradle.kts' \
+            'RepositoriesMode.PREFER_SETTINGS\|RepositoriesMode.FAIL_ON_PROJECT_REPOS' \
+            NEXORA-source; then
+            echo "ERROR: Repository restriction still exists"
+            exit 1
+          fi
+
+          echo "Repository settings checked."
+
+      - name: Build NEXORA
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle build --no-daemon --stacktrace
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-JAR
+          path: NEXORA-source/**/build/libs/*.jar
+          if-no-files-found: error: Build NEXORA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'NEXORA-source-0.3.0.zip'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
       - name: Extract correct source
         shell: bash
         run: |
