@@ -1,3 +1,4 @@
+
 name: Build NEXORA
 
 on:
@@ -42,6 +43,15 @@ jobs:
           PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project: $PROJECT_DIR"
+
+      - name: Fix Minecraft singleplayer check
+        run: |
+          set -eux
+          FILE="$PROJECT_DIR/src/main/java/dev/nexora/client/NexoraClientEvents.java"
+          test -f "$FILE"
+          sed -i 's/!mc\.hasSingleplayer()/mc.getSingleplayerServer() == null/g' "$FILE"
+          ! grep -n 'hasSingleplayer' "$FILE"
+          test "$(grep -o 'mc.getSingleplayerServer() == null' "$FILE" | wc -l)" -eq 2
 
       - name: Fix ForgeGradle repositories
         run: |
