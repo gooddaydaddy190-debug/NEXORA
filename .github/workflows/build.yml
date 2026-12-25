@@ -10,7 +10,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +24,10 @@ jobs:
 
       - name: Extract source
         run: unzip -o NEXORA-source-0.3.0.zip -d NEXORA-source
+
+      - name: Fix Gradle repositories
+        run: |
+          sed -i 's/RepositoriesMode.PREFER_SETTINGS/RepositoriesMode.PREFER_PROJECT/g' NEXORA-source/settings.gradle
 
       - name: Build mod
         run: |
